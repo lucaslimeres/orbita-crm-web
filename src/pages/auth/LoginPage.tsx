@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { authApi } from "@/api/auth";
-import { ApiError } from "@/lib/api";
+import { ApiError, AVISO_LOGIN_KEY } from "@/lib/api";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,19 @@ export function LoginPage() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Ex.: "Seu acesso foi desativado…", quando a sessão é encerrada pela API (ver lib/api.ts).
+  useEffect(() => {
+    try {
+      const aviso = sessionStorage.getItem(AVISO_LOGIN_KEY);
+      if (aviso) {
+        sessionStorage.removeItem(AVISO_LOGIN_KEY);
+        toast.error(aviso);
+      }
+    } catch {
+      // sessionStorage indisponível
+    }
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
