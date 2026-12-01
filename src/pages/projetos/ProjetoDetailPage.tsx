@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Pencil, Trash2 } from "lucide-react";
+import { ImageUp, Pencil, Trash2 } from "lucide-react";
 import { GastosSection } from "@/pages/financeiro/GastosSection";
 import { ReceitasSection } from "./ReceitasSection";
 import { authApi } from "@/api/auth";
 import { projetosApi, type Projeto, type ProjetoStatus } from "@/api/projetos";
 import { textoCnpjProjeto } from "@/lib/cnpj";
+import { ProjetoLogo } from "@/components/projetos/ProjetoLogo";
+import { erroArquivoLogo } from "@/lib/logo";
 import { ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +49,15 @@ export function ProjetoDetailPage() {
   const podeGerenciar = !!me?.permissoes.includes("projetos.manage");
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const logoInput = useRef<HTMLInputElement>(null);
+  const logoMutation = useMutation({
+    mutationFn: (arquivo: File | null) => (arquivo ? projetosApi.uploadLogo(id, arquivo) : projetosApi.removerLogo(id)),
+    onSuccess: (_, arquivo) => {
+      queryClient.invalidateQueries({ queryKey: ["projetos"] });
+      toast.success(arquivo ? "Logo atualizado." : "Logo removido.");
+    },
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Não foi possível atualizar o logo."),
+  });
   const excluirMutation = useMutation({
     mutationFn: () => projetosApi.remove(id),
     onSuccess: () => {
@@ -63,7 +74,9 @@ export function ProjetoDetailPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 items-start gap-3">
+        <ProjetoLogo nome={projeto.nome} logoUrl={projeto.logoUrl} className="size-14" />
+        <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-[-0.02em]">{projeto.nome}</h1>
             <Badge variant="outline">{STATUS.find((s) => s.value === projeto.status)?.label}</Badge>
@@ -71,12 +84,37 @@ export function ProjetoDetailPage() {
           {projeto.descricao && <p className="text-sm text-muted-foreground">{projeto.descricao}</p>}
           <p className="text-sm text-muted-foreground">{textoCnpjProjeto(projeto.cnpj, me?.empresa.nomeFantasia || me?.empresa.razaoSocial || "mãe")}</p>
         </div>
+        </div>
         {podeGerenciar && (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setEditando(true)}>
               <Pencil className="size-4" />
               Editar projeto
             </Button>
+            <input
+              ref={logoInput}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              aria-label="Arquivo do logo"
+              onChange={(e) => {
+                const arquivo = e.target.files?.[0];
+                e.target.value = "";
+                if (!arquivo) return;
+                const erro = erroArquivoLogo(arquivo);
+                if (erro) return void toast.error(erro);
+                logoMutation.mutate(arquivo);
+              }}
+            />
+            <Button variant="secondary" disabled={logoMutation.isPending} onClick={() => logoInput.current?.click()}>
+              <ImageUp className="size-4" />
+              {projeto.logoUrl ? "Trocar logo" : "Enviar logo"}
+            </Button>
+            {projeto.logoUrl && (
+              <Button variant="secondary" disabled={logoMutation.isPending} onClick={() => logoMutation.mutate(null)}>
+                Remover logo
+              </Button>
+            )}
             <Button
               variant="secondary"
               disabled={excluirMutation.isPending}

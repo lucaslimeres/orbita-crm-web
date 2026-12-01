@@ -71,6 +71,13 @@ export const projetosApi = {
   create: (data: CreateProjetoRequest) => api.post<Projeto>("/projetos", data),
   update: (id: number, data: Partial<CreateProjetoRequest>) => api.patch<Projeto>(`/projetos/${id}`, data),
   remove: (id: number) => api.delete<void>(`/projetos/${id}`),
+  /** Logo: PNG, JPG ou WebP até 1 MB (a API confere o tipo pelo conteúdo). */
+  uploadLogo: (id: number, arquivo: File) => {
+    const form = new FormData();
+    form.append("logo", arquivo);
+    return api.post<Projeto>(`/projetos/${id}/logo`, form);
+  },
+  removerLogo: (id: number) => api.delete<Projeto>(`/projetos/${id}/logo`),
   /** Free acima do limite: este passa a ser o projeto que aceita alterações. */
   manterAtivo: (id: number) => api.post<void>(`/projetos/${id}/manter-ativo`),
   dashboard: (id: number) => api.get<ProjetoDashboard>(`/projetos/${id}/dashboard`),
