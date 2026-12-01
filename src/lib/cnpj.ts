@@ -44,3 +44,11 @@ export function isCnpjValido(valor: string): boolean {
   }
   return true;
 }
+
+/**
+ * Projeto com CNPJ próprio mostra o CNPJ; sem CNPJ, deixa claro que ele fica sob a empresa
+ * mãe (a conta) — ver docs/projetos.md.
+ */
+export function textoCnpjProjeto(cnpj: string | null | undefined, nomeEmpresa: string): string {
+  return cnpj ? `CNPJ próprio: ${mascararCnpj(cnpj)}` : `Sem CNPJ próprio — fica sob a empresa ${nomeEmpresa}`;
+}

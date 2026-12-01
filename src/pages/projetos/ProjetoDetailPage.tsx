@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { GastosSection } from "@/pages/financeiro/GastosSection";
 import { ReceitasSection } from "./ReceitasSection";
+import { authApi } from "@/api/auth";
 import { projetosApi, type Projeto, type ProjetoStatus } from "@/api/projetos";
+import { textoCnpjProjeto } from "@/lib/cnpj";
 import { ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +42,21 @@ export function ProjetoDetailPage() {
 
   const { data: projeto } = useQuery({ queryKey: ["projetos", id], queryFn: () => projetosApi.get(id) });
   const { data: dashboard } = useQuery({ queryKey: ["projetos", id, "dashboard"], queryFn: () => projetosApi.dashboard(id) });
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => authApi.me(), staleTime: 30_000 });
+  // Cosmético — a API confere `projetos.manage` de qualquer jeito.
+  const podeGerenciar = !!me?.permissoes.includes("projetos.manage");
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const excluirMutation = useMutation({
+    mutationFn: () => projetosApi.remove(id),
+    onSuccess: () => {
+      toast.success("Projeto excluído.");
+      queryClient.invalidateQueries({ queryKey: ["projetos"] });
+      navigate({ to: "/projetos" });
+    },
+    // Com receitas ou gastos, a API recusa e explica que dá para encerrar o projeto.
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Não foi possível excluir o projeto."),
+  });
 
   if (!projeto) return <p className="text-sm text-muted-foreground">Carregando...</p>;
 
@@ -52,11 +69,26 @@ export function ProjetoDetailPage() {
             <Badge variant="outline">{STATUS.find((s) => s.value === projeto.status)?.label}</Badge>
           </div>
           {projeto.descricao && <p className="text-sm text-muted-foreground">{projeto.descricao}</p>}
+          <p className="text-sm text-muted-foreground">{textoCnpjProjeto(projeto.cnpj, me?.empresa.nomeFantasia || me?.empresa.razaoSocial || "mãe")}</p>
         </div>
-        <Button variant="secondary" onClick={() => setEditando(true)}>
-          <Pencil className="size-4" />
-          Editar projeto
-        </Button>
+        {podeGerenciar && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setEditando(true)}>
+              <Pencil className="size-4" />
+              Editar projeto
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={excluirMutation.isPending}
+              onClick={() => {
+                if (window.confirm(`Excluir o projeto "${projeto.nome}"? Essa ação não pode ser desfeita.`)) excluirMutation.mutate();
+              }}
+            >
+              <Trash2 className="size-4" />
+              Excluir projeto
+            </Button>
+          </div>
+        )}
       </div>
 
       {projeto.congelado && (
