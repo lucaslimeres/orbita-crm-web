@@ -11,13 +11,23 @@ import { queryClient } from "@/lib/queryClient";
 import logoBranco from "@/assets/orbita-lockup-branco.svg";
 import logoCor from "@/assets/orbita-lockup-cor.svg";
 
+/**
+ * `permissoes`: basta ter uma delas para ver o item (Owner tem todas). Só esconde o que não
+ * cabe — a checagem real é a da API em cada rota (docs/permissions.md). Usuários só para quem
+ * gerencia (decisão do Lucas, 2026-12-01).
+ */
 const NAV_ITEMS = [
-  { to: "/dashboard", label: "Dashboard", icon: ChartColumn },
-  { to: "/financeiro", label: "Financeiro", icon: Wallet },
-  { to: "/projetos", label: "Projetos", icon: LayoutDashboard },
-  { to: "/usuarios", label: "Usuários", icon: Users },
-  { to: "/assinatura", label: "Assinatura", icon: CreditCard },
+  { to: "/dashboard", label: "Dashboard", icon: ChartColumn, permissoes: ["financeiro.gastos.view"] },
+  { to: "/financeiro", label: "Financeiro", icon: Wallet, permissoes: ["financeiro.gastos.view", "financeiro.aportes.view", "financeiro.retiradas.view"] },
+  { to: "/projetos", label: "Projetos", icon: LayoutDashboard, permissoes: ["projetos.view"] },
+  { to: "/usuarios", label: "Usuários", icon: Users, permissoes: ["usuarios.manage"] },
+  { to: "/assinatura", label: "Assinatura", icon: CreditCard, permissoes: ["assinatura.view"] },
 ];
+
+function podeVerItem(item: (typeof NAV_ITEMS)[number], permissoes: string[] | undefined): boolean {
+  // Antes de o /me chegar, mostra tudo (evita o menu "piscar" vazio).
+  return !permissoes || item.permissoes.some((p) => permissoes.includes(p));
+}
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const { theme, setTheme } = useTheme();
@@ -46,6 +56,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
     }
   }, [me, location.pathname, navigate]);
 
+  // Tela sem permissão (link direto, ou o /dashboard do pós-login para quem não vê o
+  // financeiro): leva para a primeira que a pessoa pode ver; sem nenhuma, para Minha conta.
+  useEffect(() => {
+    if (!me?.usuario.emailVerificadoEm || me.assinatura.bloqueada || me.congelado) return;
+    const atual = NAV_ITEMS.find((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`));
+    if (!atual || podeVerItem(atual, me.permissoes)) return;
+    const destino = NAV_ITEMS.find((item) => podeVerItem(item, me.permissoes));
+    navigate({ to: destino?.to ?? "/conta", replace: true });
+  }, [me, location.pathname, navigate]);
+
   function handleLogout() {
     logout();
     queryClient.clear();
@@ -53,8 +73,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   }
 
   const bloqueada = assinatura?.bloqueada ?? false;
-  // Aba Assinatura só para quem tem `assinatura.view` (cosmético — a API recusa de qualquer jeito).
-  const navItems = NAV_ITEMS.filter((item) => item.to !== "/assinatura" || !me || me.permissoes.includes("assinatura.view"));
+  const navItems = NAV_ITEMS.filter((item) => podeVerItem(item, me?.permissoes));
   const logo = theme === "light" ? logoCor : logoBranco;
 
   // Atalhos de conta/tema/sair — na barra lateral (desktop) e na barra do topo (celular).

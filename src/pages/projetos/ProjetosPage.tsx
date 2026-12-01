@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { isCnpjValido, limparCnpj, mascararCnpj } from "@/lib/cnpj";
+import { isCnpjValido, limparCnpj, mascararCnpj, textoCnpjProjeto } from "@/lib/cnpj";
 import { Plus } from "lucide-react";
 
 const TIPOS: { value: ProjetoTipo; label: string }[] = [
@@ -52,6 +52,8 @@ export function ProjetosPage() {
   const { data: usuarios = [] } = useQuery({ queryKey: ["usuarios"], queryFn: () => usuariosApi.list() });
   const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => authApi.me(), staleTime: 30_000 });
   const podeGerenciar = !!me?.permissoes.includes("projetos.manage");
+  const empresa = useAuthStore((s) => s.empresa);
+  const nomeEmpresa = me?.empresa.nomeFantasia || me?.empresa.razaoSocial || empresa?.nomeFantasia || empresa?.razaoSocial || "mãe";
   const temCongelados = projetos.some((p) => p.congelado);
 
   const manterAtivoMutation = useMutation({
@@ -227,6 +229,7 @@ export function ProjetosPage() {
                   </div>
                 </div>
                 {projeto.descricao && <p className="line-clamp-2 text-sm text-muted-foreground">{projeto.descricao}</p>}
+                <p className="text-xs text-muted-foreground">{textoCnpjProjeto(projeto.cnpj, nomeEmpresa)}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {projeto.tipos.map((tipo) => (
                     <Badge key={tipo} variant="default">

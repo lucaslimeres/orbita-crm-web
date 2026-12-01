@@ -25,6 +25,23 @@ function getAccessToken(): string | null {
   }
 }
 
+export const AVISO_LOGIN_KEY = "orbita-aviso-login";
+
+/**
+ * Sessão inválida, expirada ou de usuário desativado/removido (a API confere a cada
+ * requisição): desloga e vai para o login. No caso de desativado, o login mostra o aviso.
+ */
+async function encerrarSessao(res: Response) {
+  try {
+    const body = (await res.clone().json()) as { code?: string; message?: string };
+    if (body?.code === "USUARIO_INATIVO" && body.message) sessionStorage.setItem(AVISO_LOGIN_KEY, body.message);
+  } catch {
+    // corpo vazio/não-JSON ou sessionStorage indisponível: só desloga
+  }
+  useAuthStore.getState().logout();
+  if (window.location.pathname !== "/login") window.location.assign("/login");
+}
+
 /**
  * Sem refresh token na v1 (ver api/README.md — "Simplificações desta v1"): um 401 aqui
  * significa sessão expirada/inválida, então só desloga.
@@ -42,7 +59,7 @@ async function request<T>(method: HttpMethod, path: string, body?: unknown): Pro
   });
 
   if (res.status === 401 && !path.startsWith("/auth/")) {
-    useAuthStore.getState().logout();
+    await encerrarSessao(res);
   }
 
   if (!res.ok) {

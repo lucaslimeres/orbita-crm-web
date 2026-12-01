@@ -45,11 +45,30 @@ export const usuario = (extra: Record<string, unknown> = {}) => ({
 
 export const empresa = { id: "e-1", razaoSocial: "Empresa Teste LTDA", nomeFantasia: "Empresa Teste", cnpj: null, email: "contato@teste.dev" };
 
+/** Permissões de um Owner (todas) — o padrão dos mocks. */
+export const TODAS_PERMISSOES = [
+  "empresa.settings.manage",
+  "usuarios.manage",
+  "usuarios.roles.manage",
+  "financeiro.gastos.view",
+  "financeiro.gastos.manage",
+  "financeiro.aportes.view",
+  "financeiro.aportes.manage",
+  "financeiro.retiradas.view",
+  "financeiro.retiradas.manage",
+  "projetos.view",
+  "projetos.manage",
+  "projetos.financeiro.view",
+  "projetos.financeiro.manage",
+  "assinatura.view",
+  "assinatura.manage",
+];
+
 export const me = (extra: Record<string, unknown> = {}) => ({
   usuario: usuario(),
   empresa,
   assinatura: { plano: "free", status: "ativa", bloqueada: false },
-  permissoes: [],
+  permissoes: TODAS_PERMISSOES,
   congelado: false,
   ...extra,
 });
