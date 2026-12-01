@@ -15,6 +15,8 @@ import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { isCnpjValido, limparCnpj, mascararCnpj, textoCnpjProjeto } from "@/lib/cnpj";
+import { ProjetoLogo } from "@/components/projetos/ProjetoLogo";
+import { erroArquivoLogo } from "@/lib/logo";
 import { Plus } from "lucide-react";
 
 const TIPOS: { value: ProjetoTipo; label: string }[] = [
@@ -46,6 +48,8 @@ export function ProjetosPage() {
     tipos: [] as ProjetoTipo[],
     responsavelUsuarioId: usuario?.id ?? "",
   });
+  // Logo escolhido no cadastro: enviado logo depois de o projeto ser criado (precisa do id).
+  const [logo, setLogo] = useState<File | null>(null);
   const [form, setForm] = useState<Omit<CreateProjetoRequest, "tipos" | "responsavelUsuarioId"> & { tipos: ProjetoTipo[]; responsavelUsuarioId: string }>(formVazio);
 
   const { data: projetos = [], isLoading } = useQuery({ queryKey: ["projetos"], queryFn: () => projetosApi.list() });
@@ -70,7 +74,18 @@ export function ProjetosPage() {
   const limiteAtingido = limiteProjetos?.maximo != null && limiteProjetos.atual >= limiteProjetos.maximo;
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateProjetoRequest) => projetosApi.create(data),
+    mutationFn: async (data: CreateProjetoRequest) => {
+      const projeto = await projetosApi.create(data);
+      if (logo) {
+        try {
+          await projetosApi.uploadLogo(projeto.id, logo);
+        } catch (error) {
+          // O projeto foi criado; só o logo falhou — dá para enviar de novo na página dele.
+          toast.error(`Projeto criado, mas o logo não foi enviado: ${error instanceof ApiError ? error.message : "tente de novo na página do projeto."}`);
+        }
+      }
+      return projeto;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projetos"] });
       // O contador "Plano Free · x/1" e o bloqueio vêm de GET /assinatura — sem isso, a tela
@@ -78,6 +93,7 @@ export function ProjetosPage() {
       queryClient.invalidateQueries({ queryKey: ["assinatura"] });
       setShowForm(false);
       setForm(formVazio());
+      setLogo(null);
       toast.success("Projeto criado.");
     },
     onError: (error) => {
@@ -174,6 +190,24 @@ export function ProjetosPage() {
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="projeto-logo">Logo (opcional — PNG, JPG ou WebP até 1 MB)</Label>
+                  <Input
+                    id="projeto-logo"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => {
+                      const arquivo = e.target.files?.[0] ?? null;
+                      const erro = arquivo && erroArquivoLogo(arquivo);
+                      if (erro) {
+                        toast.error(erro);
+                        e.target.value = "";
+                        return setLogo(null);
+                      }
+                      setLogo(arquivo);
+                    }}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
                   <Label>Data de início</Label>
                   <Input type="date" value={form.dataInicio} onChange={(e) => setForm((f) => ({ ...f, dataInicio: e.target.value }))} />
                 </div>
@@ -222,7 +256,10 @@ export function ProjetosPage() {
             <Card className="h-full transition-colors hover:border-primary">
               <CardContent className="flex flex-col gap-3 pt-5">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold">{projeto.nome}</h3>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <ProjetoLogo nome={projeto.nome} logoUrl={projeto.logoUrl} />
+                    <h3 className="font-semibold">{projeto.nome}</h3>
+                  </div>
                   <div className="flex flex-wrap justify-end gap-1.5">
                     {projeto.congelado && <Badge variant="warning">Congelado</Badge>}
                     <Badge variant="outline">{STATUS_LABEL[projeto.status]}</Badge>

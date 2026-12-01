@@ -49,13 +49,15 @@ async function encerrarSessao(res: Response) {
 async function request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
   const token = getAccessToken();
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData (upload): o navegador monta o Content-Type multipart com o boundary.
+  const multipart = body instanceof FormData;
+  if (body !== undefined && !multipart) headers["Content-Type"] = "application/json";
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
   });
 
   if (res.status === 401 && !path.startsWith("/auth/")) {
@@ -86,6 +88,12 @@ async function request<T>(method: HttpMethod, path: string, body?: unknown): Pro
 
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+/** Caminho de arquivo enviado (ex.: `/uploads/projetos/...`) → URL servida pela API. */
+export function urlArquivo(caminho: string | null | undefined): string | null {
+  if (!caminho) return null;
+  return caminho.startsWith("/") ? `${BASE_URL}${caminho}` : caminho;
 }
 
 export const api = {
