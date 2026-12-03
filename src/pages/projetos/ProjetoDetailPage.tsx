@@ -11,7 +11,7 @@ import { textoCnpjProjeto } from "@/lib/cnpj";
 import { ProjetoLogo } from "@/components/projetos/ProjetoLogo";
 import { erroArquivoLogo } from "@/lib/logo";
 import { ApiError } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
+import { formatDateOnly, formatMoney } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
@@ -82,6 +82,7 @@ export function ProjetoDetailPage() {
             <Badge variant="outline">{STATUS.find((s) => s.value === projeto.status)?.label}</Badge>
           </div>
           {projeto.descricao && <p className="text-sm text-muted-foreground">{projeto.descricao}</p>}
+          <p className="text-sm text-muted-foreground">Início: {formatDateOnly(projeto.dataInicio)}</p>
           <p className="text-sm text-muted-foreground">{textoCnpjProjeto(projeto.cnpj, me?.empresa.nomeFantasia || me?.empresa.razaoSocial || "mãe")}</p>
         </div>
         </div>
@@ -128,6 +129,15 @@ export function ProjetoDetailPage() {
           </div>
         )}
       </div>
+
+      {projeto.status === "encerrado" && (
+        <Card className="border-border bg-muted/40">
+          <CardContent className="pt-5 text-sm text-muted-foreground">
+            <strong className="text-foreground">Projeto encerrado.</strong> Fica só para consulta: receitas e gastos não podem ser lançados,
+            alterados nem excluídos. Para lançar de novo, reabra o projeto em "Editar projeto" (status).
+          </CardContent>
+        </Card>
+      )}
 
       {projeto.congelado && (
         <Card className="border-warning/30 bg-warning/10">

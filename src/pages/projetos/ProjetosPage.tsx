@@ -15,6 +15,7 @@ import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { isCnpjValido, limparCnpj, mascararCnpj, textoCnpjProjeto } from "@/lib/cnpj";
+import { formatDateOnly } from "@/lib/format";
 import { ProjetoLogo } from "@/components/projetos/ProjetoLogo";
 import { erroArquivoLogo } from "@/lib/logo";
 import { Plus } from "lucide-react";
@@ -266,6 +267,7 @@ export function ProjetosPage() {
                   </div>
                 </div>
                 {projeto.descricao && <p className="line-clamp-2 text-sm text-muted-foreground">{projeto.descricao}</p>}
+                <p className="text-xs text-muted-foreground">Início: {formatDateOnly(projeto.dataInicio)}</p>
                 <p className="text-xs text-muted-foreground">{textoCnpjProjeto(projeto.cnpj, nomeEmpresa)}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {projeto.tipos.map((tipo) => (
