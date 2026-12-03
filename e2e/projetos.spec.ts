@@ -27,6 +27,7 @@ test.describe("Projeto: CNPJ e excluir", () => {
     await page.goto("/projetos");
     await expect(page.getByText("Sem CNPJ próprio — fica sob a empresa Empresa Teste")).toBeVisible();
     await expect(page.getByText("CNPJ próprio: 11.222.333/0001-81")).toBeVisible();
+    await expect(page.getByText("Início: 10/01/2026")).toHaveCount(2);
     await semRolagemLateral(page);
   });
 
@@ -75,5 +76,19 @@ test.describe("Projeto: CNPJ e excluir", () => {
     await expect(page.getByRole("heading", { name: "Palpite Arena" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Excluir projeto" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Editar projeto" })).toHaveCount(0);
+  });
+
+  test("página do projeto mostra a data de início e o aviso de projeto encerrado", async ({ page }) => {
+    await logado(page);
+    await mockApi(page, {
+      "GET /me": { body: me() },
+      "GET /projetos/7": { body: projeto({ status: "encerrado" }) },
+      "GET /projetos/7/dashboard": { body: dashboard },
+      "GET /projetos/7/receitas": { body: [] },
+    });
+    await page.goto("/projetos/7");
+    await expect(page.getByText("Início: 10/01/2026")).toBeVisible();
+    await expect(page.getByText("Projeto encerrado.")).toBeVisible();
+    await semRolagemLateral(page);
   });
 });
