@@ -60,6 +60,14 @@ export function AssinaturaPage() {
   }, [data, setAssinatura]);
 
   const faturaPixPendente = data?.faturas.find((f) => f.formaPagamento === "pix" && f.status === "pendente");
+  // O PIX vale 1 hora: vencido, o código sai da tela e o botão gera outro (a API confere antes
+  // se o vencido foi pago). Relógio atualizado a cada 30 s para a tela mudar sozinha.
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setAgora(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const pixVencido = !!faturaPixPendente?.pixExpiraEm && new Date(faturaPixPendente.pixExpiraEm).getTime() <= agora;
   // PRO escolhido no cadastro e ainda sem nenhum pagamento — `plano` cru é "pro", mas
   // `planoEfetivo` é "free" até o 1º pagamento (ver docs/assinatura.md).
   const proPendente = data?.assinatura.plano === "pro" && data.assinatura.status === "sem_assinatura";
@@ -154,9 +162,14 @@ export function AssinaturaPage() {
 
   const gerarPixMutation = useMutation({
     mutationFn: () => assinaturaApi.gerarPix({ cupom: cupomAplicado?.codigo, usarCupom }),
-    onSuccess: () => {
+    onSuccess: (fatura) => {
       queryClient.invalidateQueries({ queryKey: ["assinatura"] });
       fecharDialog(false);
+      // PIX vencido que já tinha sido pago: a API ativa o PRO em vez de gerar outra cobrança.
+      if (fatura.status === "paga") {
+        queryClient.invalidateQueries({ queryKey: ["me"] });
+        toast.success("Pagamento confirmado! O PIX anterior já tinha sido pago.");
+      }
     },
     onError: (error) => toast.error(error instanceof ApiError ? error.message : "Não foi possível gerar o PIX."),
   });
@@ -338,7 +351,26 @@ export function AssinaturaPage() {
         </Card>
       )}
 
-      {faturaPixPendente ? (
+      {faturaPixPendente && pixVencido ? (
+        <Card className="border-warning/30">
+          <CardContent className="flex flex-col items-center gap-4 pt-5 text-center">
+            <CardDescription>Este PIX expirou</CardDescription>
+            <p className="text-sm text-muted-foreground">
+              O código PIX vale 1 hora. Gere um novo para pagar. Se você pagou este antes de ele expirar, use "Já paguei, verificar".
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {podeGerenciar && (
+                <Button onClick={() => gerarPixMutation.mutate()} disabled={gerarPixMutation.isPending}>
+                  Gerar novo PIX
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => verificarMutation.mutate(faturaPixPendente.id)} disabled={verificarMutation.isPending}>
+                Já paguei, verificar
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : faturaPixPendente ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-4 pt-5 text-center">
             <CardDescription>PIX gerado — pague para ativar a assinatura</CardDescription>

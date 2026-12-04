@@ -15,7 +15,8 @@ import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { isCnpjValido, limparCnpj, mascararCnpj, textoCnpjProjeto } from "@/lib/cnpj";
-import { formatDateOnly } from "@/lib/format";
+import { formatDateOnly, formatMoney } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { ProjetoLogo } from "@/components/projetos/ProjetoLogo";
 import { erroArquivoLogo } from "@/lib/logo";
 import { Plus } from "lucide-react";
@@ -57,6 +58,15 @@ export function ProjetosPage() {
   const { data: usuarios = [] } = useQuery({ queryKey: ["usuarios"], queryFn: () => usuariosApi.list() });
   const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => authApi.me(), staleTime: 30_000 });
   const podeGerenciar = !!me?.permissoes.includes("projetos.manage");
+  // Visão consolidada (status + receita recorrente + margem por projeto) — só com permissão de
+  // ver o financeiro dos projetos; os números vêm calculados da API.
+  const podeVerFinanceiro = !!me?.permissoes.includes("projetos.financeiro.view");
+  const { data: resumo = [] } = useQuery({
+    queryKey: ["projetos", "resumo-financeiro"],
+    queryFn: () => projetosApi.resumoFinanceiro(),
+    enabled: podeVerFinanceiro,
+  });
+  const resumoPorProjeto = new Map(resumo.map((r) => [r.projetoId, r]));
   const empresa = useAuthStore((s) => s.empresa);
   const nomeEmpresa = me?.empresa.nomeFantasia || me?.empresa.razaoSocial || empresa?.nomeFantasia || empresa?.razaoSocial || "mãe";
   const temCongelados = projetos.some((p) => p.congelado);
@@ -267,6 +277,22 @@ export function ProjetosPage() {
                   </div>
                 </div>
                 {projeto.descricao && <p className="line-clamp-2 text-sm text-muted-foreground">{projeto.descricao}</p>}
+                {resumoPorProjeto.has(projeto.id) && (
+                  <div className="grid grid-cols-2 gap-2 rounded-md border border-border px-3 py-2">
+                    <div className="flex flex-col">
+                      <span className="text-xs text-muted-foreground">Receita recorrente</span>
+                      <span className="font-numeric text-sm font-medium text-positive">
+                        {formatMoney(resumoPorProjeto.get(projeto.id)!.receitaRecorrenteAtivaCentavos)}/mês
+                      </span>
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-xs text-muted-foreground">Margem</span>
+                      <span className={cn("font-numeric text-sm font-medium", resumoPorProjeto.get(projeto.id)!.margemCentavos < 0 && "text-negative")}>
+                        {formatMoney(resumoPorProjeto.get(projeto.id)!.margemCentavos)}
+                      </span>
+                    </div>
+                  </div>
+                )}
                 <p className="text-xs text-muted-foreground">Início: {formatDateOnly(projeto.dataInicio)}</p>
                 <p className="text-xs text-muted-foreground">{textoCnpjProjeto(projeto.cnpj, nomeEmpresa)}</p>
                 <div className="flex flex-wrap gap-1.5">

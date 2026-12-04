@@ -81,6 +81,8 @@ export const projetosApi = {
   /** Free acima do limite: este passa a ser o projeto que aceita alterações. */
   manterAtivo: (id: number) => api.post<void>(`/projetos/${id}/manter-ativo`),
   dashboard: (id: number) => api.get<ProjetoDashboard>(`/projetos/${id}/dashboard`),
+  /** Visão consolidada: receita recorrente ativa e margem de cada projeto (`projetos.financeiro.view`). */
+  resumoFinanceiro: () => api.get<(ProjetoDashboard & { projetoId: number })[]>("/projetos/resumo-financeiro"),
 
   listReceitas: (id: number) => api.get<Receita[]>(`/projetos/${id}/receitas`),
   createReceita: (id: number, data: CreateReceitaRequest) => api.post<Receita>(`/projetos/${id}/receitas`, data),
