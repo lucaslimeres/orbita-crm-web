@@ -91,4 +91,35 @@ test.describe("Projeto: CNPJ e excluir", () => {
     await expect(page.getByText("Projeto encerrado.")).toBeVisible();
     await semRolagemLateral(page);
   });
+
+  test("lista mostra receita recorrente e margem de cada projeto (visão consolidada)", async ({ page }) => {
+    await logado(page);
+    await mockApi(page, {
+      "GET /me": { body: me() },
+      "GET /projetos": { body: [projeto(), projeto({ id: 8, nome: "Meu Bolso" })] },
+      "GET /projetos/resumo-financeiro": {
+        body: [
+          { projetoId: 7, receitaTotalCentavos: 150_000, receitaRecorrenteAtivaCentavos: 50_000, gastoTotalCentavos: 20_000, margemCentavos: 130_000 },
+          { projetoId: 8, receitaTotalCentavos: 0, receitaRecorrenteAtivaCentavos: 0, gastoTotalCentavos: 4_000, margemCentavos: -4_000 },
+        ],
+      },
+    });
+    await page.goto("/projetos");
+    await expect(page.getByText(/R\$\s*500,00\/mês/)).toBeVisible();
+    await expect(page.getByText(/R\$\s*1\.300,00/)).toBeVisible();
+    await expect(page.getByText(/-R\$\s*40,00/)).toBeVisible();
+    await semRolagemLateral(page);
+  });
+
+  test("sem permissão de ver o financeiro, a lista não mostra os valores", async ({ page }) => {
+    await logado(page);
+    const chamadas = await mockApi(page, {
+      "GET /me": { body: me({ permissoes: ["projetos.view"] }) },
+      "GET /projetos": { body: [projeto()] },
+    });
+    await page.goto("/projetos");
+    await expect(page.getByRole("heading", { name: "Palpite Arena" })).toBeVisible();
+    await expect(page.getByText("Receita recorrente")).toHaveCount(0);
+    expect(chamadas).not.toContain("GET /projetos/resumo-financeiro");
+  });
 });
