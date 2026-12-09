@@ -56,6 +56,17 @@ export interface Receita {
   serie: ResumoSerie | null;
 }
 
+/** Editar receita: só os campos enviados mudam. `tipo` só muda sem mensalidades lançadas. */
+export interface UpdateReceitaRequest {
+  status?: Receita["status"];
+  descricao?: string | null;
+  valorCentavos?: number;
+  dataInicio?: string;
+  tipo?: Receita["tipo"];
+  /** Encerrar a recorrência nesta data (`null` reabre). */
+  dataFim?: string | null;
+}
+
 /** Sem `status`: a API decide pela data (até hoje = recebido; futura = pendente). */
 export interface CreateReceitaRequest {
   descricao: string;
@@ -86,7 +97,7 @@ export const projetosApi = {
 
   listReceitas: (id: number) => api.get<Receita[]>(`/projetos/${id}/receitas`),
   createReceita: (id: number, data: CreateReceitaRequest) => api.post<Receita>(`/projetos/${id}/receitas`, data),
-  updateReceita: (receitaId: number, data: { status?: string; descricao?: string | null; dataFim?: string | null }) =>
+  updateReceita: (receitaId: number, data: UpdateReceitaRequest) =>
     api.patch<void>(`/projetos/receitas/${receitaId}`, data),
   addMensalidadeReceita: (id: number, receitaId: number, data: NovaMensalidadeRequest) =>
     api.post<Receita>(`/projetos/${id}/receitas/${receitaId}/mensalidades`, data),
