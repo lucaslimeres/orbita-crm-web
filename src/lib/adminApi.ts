@@ -31,6 +31,10 @@ function getAdminAccessToken(): string | null {
   }
 }
 
+export const ADMIN_AVISO_LOGIN_KEY = "orbita-admin-aviso-login";
+
+const ROTAS_PUBLICAS = ["/admin/login", "/admin/confirmar-convite", "/admin/esqueci-senha", "/admin/redefinir-senha"];
+
 async function request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
   const token = getAdminAccessToken();
   const headers: Record<string, string> = {};
@@ -43,8 +47,17 @@ async function request<T>(method: HttpMethod, path: string, body?: unknown): Pro
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-  if (res.status === 401 && !path.startsWith("/admin/login")) {
+  // Token vencido (12 h) ou inválido: desloga e volta para o login do painel, com o aviso —
+  // antes a tela ficava aberta e só mostrava "Não autorizado." (QA, 2026-12-09). As rotas
+  // públicas do painel (login, convite, senha) não têm sessão para encerrar.
+  if (res.status === 401 && token && !ROTAS_PUBLICAS.some((p) => path.startsWith(p))) {
     useAdminAuthStore.getState().logout();
+    try {
+      sessionStorage.setItem(ADMIN_AVISO_LOGIN_KEY, "Sua sessão do painel expirou. Entre de novo para continuar.");
+    } catch {
+      // sessionStorage indisponível: só desloga
+    }
+    if (window.location.pathname !== "/admin/login") window.location.assign("/admin/login");
   }
 
   if (!res.ok) {

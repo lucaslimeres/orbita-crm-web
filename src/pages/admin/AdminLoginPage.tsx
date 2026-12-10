@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { adminPanelApi } from "@/api/admin";
-import { AdminApiError } from "@/lib/adminApi";
+import { ADMIN_AVISO_LOGIN_KEY, AdminApiError } from "@/lib/adminApi";
 import { useAdminAuthStore } from "@/stores/useAdminAuthStore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,19 @@ export function AdminLoginPage() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // "Sua sessão do painel expirou…", quando a API recusa o token (ver lib/adminApi.ts).
+  useEffect(() => {
+    try {
+      const aviso = sessionStorage.getItem(ADMIN_AVISO_LOGIN_KEY);
+      if (aviso) {
+        sessionStorage.removeItem(ADMIN_AVISO_LOGIN_KEY);
+        toast.error(aviso);
+      }
+    } catch {
+      // sessionStorage indisponível
+    }
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
