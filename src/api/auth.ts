@@ -3,7 +3,7 @@ import type { AuthAssinatura, AuthEmpresa, AuthUsuario } from "@/stores/useAuthS
 
 export interface SignupRequest {
   empresa: { razaoSocial: string; nomeFantasia: string; cnpj?: string | null; email: string };
-  responsavel: { nome: string; cpf: string; email: string; senha: string; telefone?: string | null };
+  responsavel: { nome: string; cpf: string; email: string; senha: string; telefone: string };
   plano: "free" | "pro";
 }
 
