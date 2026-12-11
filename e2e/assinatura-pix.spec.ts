@@ -55,4 +55,28 @@ test.describe("Assinatura — PIX", () => {
     await expect(page.getByText("00020101-codigo-novo")).toBeVisible();
     expect(chamadas).toContain("POST /assinatura/pix");
   });
+
+  test("pagar o PRO vencido libera o menu na hora, sem recarregar a página", async ({ page }) => {
+    await logado(page);
+    let pago = false;
+    const vencida = { ...assinatura, status: "atrasada", formaPagamento: "pix", proximaCobranca: "2026-12-01" };
+    await mockApi(page, {
+      "GET /me": () => ({ body: me({ assinatura: { plano: "pro", status: pago ? "ativa" : "atrasada", bloqueada: !pago } }) }),
+      "GET /assinatura": () => ({
+        body: { ...status(pago ? [fatura({ status: "paga" })] : [fatura()]), assinatura: { ...vencida, status: pago ? "ativa" : "atrasada" }, planoEfetivo: "pro", bloqueada: !pago },
+      }),
+      "POST /assinatura/faturas/5/verificar": () => {
+        pago = true;
+        return { body: fatura({ status: "paga" }) };
+      },
+      "GET /projetos": { body: [] },
+      "GET /projetos/resumo-financeiro": { body: [] },
+    });
+    await page.goto("/assinatura");
+    await page.getByRole("button", { name: "Já paguei, verificar" }).click();
+    await expect(page.getByText("Pagamento confirmado!")).toBeVisible();
+
+    await page.getByRole("link", { name: "Projetos" }).filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/\/projetos$/);
+  });
 });

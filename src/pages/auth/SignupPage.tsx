@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { ArrowLeft, Check, X } from "lucide-react";
 import { isCpfValido, mascararCpf } from "@/lib/cpf";
 import { isCnpjValido, limparCnpj, mascararCnpj } from "@/lib/cnpj";
+import { isTelefoneValido, mascararTelefone, soDigitosTelefone } from "@/lib/telefone";
 import logo from "@/assets/orbita-lockup-branco.svg";
 
 const PLANOS = [
@@ -31,6 +32,7 @@ export function SignupPage() {
     empresaEmail: "",
     nome: "",
     cpf: "",
+    telefone: "",
     email: "",
     senha: "",
   });
@@ -53,6 +55,14 @@ export function SignupPage() {
       toast.error("CPF inválido. Confira os números digitados.");
       return;
     }
+    if (!soDigitosTelefone(form.telefone)) {
+      toast.error("Informe seu telefone com DDD.");
+      return;
+    }
+    if (!isTelefoneValido(form.telefone)) {
+      toast.error("Telefone inválido — informe DDD + número.");
+      return;
+    }
     setLoading(true);
     try {
       const result = await authApi.signup({
@@ -62,7 +72,13 @@ export function SignupPage() {
           cnpj: form.cnpj || null,
           email: form.empresaEmail,
         },
-        responsavel: { nome: form.nome, cpf: form.cpf, email: form.email, senha: form.senha },
+        responsavel: {
+          nome: form.nome,
+          cpf: form.cpf,
+          telefone: soDigitosTelefone(form.telefone),
+          email: form.email,
+          senha: form.senha,
+        },
         plano,
       });
       setSession({
@@ -186,6 +202,19 @@ export function SignupPage() {
                 <Label htmlFor="email">E-mail</Label>
                 <Input id="email" type="email" required value={form.email} onChange={(e) => set("email", e.target.value)} />
               </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="telefone">Telefone</Label>
+              <Input
+                id="telefone"
+                type="tel"
+                required
+                inputMode="numeric"
+                autoComplete="tel"
+                placeholder="(00) 00000-0000"
+                value={form.telefone}
+                onChange={(e) => set("telefone", mascararTelefone(e.target.value))}
+              />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="senha">Senha</Label>

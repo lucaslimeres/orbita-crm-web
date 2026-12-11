@@ -38,6 +38,13 @@ const MAX_TENTATIVAS_FALHA_CARTAO = 3;
 
 export function AssinaturaPage() {
   const queryClient = useQueryClient();
+  // Todo pagamento/mudança de plano recarrega também o `/me`: é dele que o menu lê o
+  // bloqueio por PRO vencido. Sem isso, depois de regularizar o menu continuava levando de
+  // volta para Assinatura até recarregar a página (QA, 2026-12-09).
+  const atualizarAssinatura = () => {
+    queryClient.invalidateQueries({ queryKey: ["assinatura"] });
+    queryClient.invalidateQueries({ queryKey: ["me"] });
+  };
   const navigate = useNavigate();
   const { pagar } = useSearch({ from: "/_authenticated/assinatura" });
   const pagarAbertoRef = useRef(false);
@@ -89,7 +96,7 @@ export function AssinaturaPage() {
   useAssinaturaSocket(
     (faturaId) => {
       if (faturaPixPendente?.id !== faturaId) return;
-      queryClient.invalidateQueries({ queryKey: ["assinatura"] });
+      atualizarAssinatura();
       toast.success("Pagamento confirmado!");
     },
     !!faturaPixPendente,
@@ -132,7 +139,7 @@ export function AssinaturaPage() {
       // ou agenda a 1ª cobrança no cartão para o vencimento atual).
       const periodoPago = data?.planoEfetivo === "pro" && !!data.assinatura.proximaCobranca;
       const troca = periodoPago && data.assinatura.status === "ativa" && data.assinatura.formaPagamento === "cartao";
-      queryClient.invalidateQueries({ queryKey: ["assinatura"] });
+      atualizarAssinatura();
       fecharDialog(false);
       setCardForm({ number: "", holderName: "", expMonth: "", expYear: "", cvv: "" });
       toast.success(
@@ -152,8 +159,7 @@ export function AssinaturaPage() {
     mutationFn: (codigo?: string) => assinaturaApi.ativarComCupom(codigo),
     onSuccess: (result) => {
       queryClient.setQueryData(["assinatura"], result);
-      queryClient.invalidateQueries({ queryKey: ["assinatura"] });
-      queryClient.invalidateQueries({ queryKey: ["me"] });
+      atualizarAssinatura();
       fecharDialog(false);
       toast.success("Plano PRO ativado com o cupom!");
     },
@@ -163,11 +169,10 @@ export function AssinaturaPage() {
   const gerarPixMutation = useMutation({
     mutationFn: () => assinaturaApi.gerarPix({ cupom: cupomAplicado?.codigo, usarCupom }),
     onSuccess: (fatura) => {
-      queryClient.invalidateQueries({ queryKey: ["assinatura"] });
+      atualizarAssinatura();
       fecharDialog(false);
       // PIX vencido que já tinha sido pago: a API ativa o PRO em vez de gerar outra cobrança.
       if (fatura.status === "paga") {
-        queryClient.invalidateQueries({ queryKey: ["me"] });
         toast.success("Pagamento confirmado! O PIX anterior já tinha sido pago.");
       }
     },
@@ -181,8 +186,7 @@ export function AssinaturaPage() {
     mutationFn: () => assinaturaApi.cancelarPro(),
     onSuccess: (result) => {
       queryClient.setQueryData(["assinatura"], result);
-      queryClient.invalidateQueries({ queryKey: ["assinatura"] });
-      queryClient.invalidateQueries({ queryKey: ["me"] });
+      atualizarAssinatura();
       setConfirmarCancelamento(false);
       toast.success(
         result.planoEfetivo === "pro" && result.assinatura.proximaCobranca
@@ -196,7 +200,7 @@ export function AssinaturaPage() {
   const verificarMutation = useMutation({
     mutationFn: (faturaId: number) => assinaturaApi.verificarFatura(faturaId),
     onSuccess: (fatura) => {
-      queryClient.invalidateQueries({ queryKey: ["assinatura"] });
+      atualizarAssinatura();
       if (fatura.status === "paga") toast.success("Pagamento confirmado!");
       else toast.info("Ainda não identificamos o pagamento. Tente novamente em alguns instantes.");
     },
