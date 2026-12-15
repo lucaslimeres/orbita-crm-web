@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { authApi } from "@/api/auth";
 import { ApiError } from "@/lib/api";
@@ -25,12 +25,23 @@ function formatarTelefone(telefone: string | null | undefined): string {
 const senhaVazia = { senhaAtual: "", novaSenha: "", confirmacao: "" };
 
 export function MinhaContaPage() {
-  const usuario = useAuthStore((s) => s.usuario);
+  const queryClient = useQueryClient();
+  const usuarioDaSessao = useAuthStore((s) => s.usuario);
   const setUsuario = useAuthStore((s) => s.setUsuario);
+
+  // Mesma query do AppLayout — traz a empresa completa (a sessão salva no login nem sempre tem)
+  // e os dados atuais do usuário: editados pela tela Usuários, a sessão salva fica desatualizada.
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => authApi.me(), staleTime: 30_000 });
+  const usuario = me?.usuario ?? usuarioDaSessao;
   const [dados, setDados] = useState({ nome: usuario?.nome ?? "", telefone: formatarTelefone(usuario?.telefone) });
 
-  // Mesma query do AppLayout — traz a empresa completa (a sessão salva no login nem sempre tem).
-  const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => authApi.me(), staleTime: 30_000 });
+  // Nome/telefone mudaram na API (ex.: editados em Usuários): o formulário passa a mostrar o atual.
+  const origem = `${usuario?.nome ?? ""}|${usuario?.telefone ?? ""}`;
+  const [origemDados, setOrigemDados] = useState(origem);
+  if (origem !== origemDados) {
+    setOrigemDados(origem);
+    setDados({ nome: usuario?.nome ?? "", telefone: formatarTelefone(usuario?.telefone) });
+  }
   const empresa = me?.empresa;
   const [senha, setSenha] = useState(senhaVazia);
 
@@ -38,6 +49,8 @@ export function MinhaContaPage() {
     mutationFn: () => authApi.updateMe({ nome: dados.nome.trim(), telefone: soDigitosTelefone(dados.telefone) || null }),
     onSuccess: ({ usuario: atualizado }) => {
       setUsuario(atualizado);
+      queryClient.invalidateQueries({ queryKey: ["me"] });
+      queryClient.invalidateQueries({ queryKey: ["usuarios"] });
       toast.success("Dados atualizados.");
     },
     onError: (error) => toast.error(error instanceof ApiError ? error.message : "Não foi possível salvar seus dados."),
