@@ -33,7 +33,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
-  const { usuario, empresa, assinatura, logout, setAssinatura } = useAuthStore();
+  const { usuario, empresa, assinatura, logout, setAssinatura, setUsuario } = useAuthStore();
 
   // Reavalia a assinatura a cada navegação — é o gate real de "PRO vencido bloqueia
   // tudo": a API também recusa (402) cada rota privada nesse estado, isto só evita o
@@ -42,7 +42,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (me?.assinatura) setAssinatura(me.assinatura);
-  }, [me, setAssinatura]);
+    // Nome/telefone/perfil editados por outra tela (Usuários) — a sessão salva acompanha a API.
+    if (me?.usuario) setUsuario(me.usuario);
+  }, [me, setAssinatura, setUsuario]);
 
   // E-mail não confirmado bloqueia tudo (a API responde 403 EMAIL_NAO_VERIFICADO) — manda
   // pra tela do código. Vem antes do bloqueio por assinatura de propósito.
