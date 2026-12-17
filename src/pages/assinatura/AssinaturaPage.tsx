@@ -124,7 +124,7 @@ export function AssinaturaPage() {
     onError: (error) => toast.error(error instanceof ApiError ? error.message : "Não foi possível validar o cupom."),
   });
 
-  function abrirDialog(presetMetodo: "cartao" | null = null) {
+  function abrirDialog(presetMetodo: "cartao" | "pix" | null = null) {
     setMetodo(presetMetodo);
     setDialogOpen(true);
   }
@@ -237,6 +237,9 @@ export function AssinaturaPage() {
   // Cupom que zera a mensalidade: o novo digitado no modal (prévia da API) ou o que já está em uso.
   const cupom100 = cupomAplicado ? cupomAplicado.valorComDescontoCentavos === 0 : !!cupom?.cobreMensalidadeInteira;
   const emRiscoDeSuspensao = assinatura.tentativasFalhaCartao > 0 && !bloqueada && assinatura.status === "ativa";
+  // Cobrança do cartão em falha (ou suspensa pelas falhas): o PIX paga só este mês e o cartão
+  // continua nos próximos — a API não troca a forma de pagamento (decisão do Lucas, 2026-12-17).
+  const pixPagaSoEsteMes = assinatura.formaPagamento === "cartao" && (emRiscoDeSuspensao || assinatura.status === "atrasada");
   // Cancelado pelo cliente, mas ainda dentro do período pago: PRO até `proximaCobranca`.
   const proCancelado = planoEfetivo === "pro" && assinatura.status === "cancelada";
   const proAtivo = planoEfetivo === "pro" && assinatura.status === "ativa";
@@ -272,13 +275,18 @@ export function AssinaturaPage() {
               <AlertTriangle className="size-5 shrink-0" />
               <p className="text-sm">
                 Não conseguimos cobrar seu cartão (tentativa {assinatura.tentativasFalhaCartao} de {MAX_TENTATIVAS_FALHA_CARTAO}). Atualize os dados do
-                cartão para evitar a suspensão do acesso.
+                cartão ou pague esta mensalidade com PIX para evitar a suspensão do acesso.
               </p>
             </div>
             {podeGerenciar && (
-              <Button size="sm" onClick={() => abrirDialog("cartao")}>
-                Trocar cartão
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" onClick={() => abrirDialog("pix")}>
+                  Pagar com PIX
+                </Button>
+                <Button size="sm" onClick={() => abrirDialog("cartao")}>
+                  Trocar cartão
+                </Button>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -449,6 +457,12 @@ export function AssinaturaPage() {
                 {assinatura.formaPagamento === "cartao" ? "Trocar cartão" : "Pagar com cartão"}
               </Button>
             )}
+            {/* Cartão em falha: paga a fatura deste mês por PIX; o cartão segue nos próximos. */}
+            {emRiscoDeSuspensao && (
+              <Button variant="secondary" onClick={() => abrirDialog("pix")}>
+                Pagar com PIX
+              </Button>
+            )}
             <Button variant="ghost" className="text-muted-foreground" onClick={() => setConfirmarCancelamento(true)}>
               Cancelar plano PRO
             </Button>
@@ -486,7 +500,9 @@ export function AssinaturaPage() {
       <Dialog open={dialogOpen} onOpenChange={fecharDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{metodo === "cartao" ? (assinatura.cartaoFinal ? "Trocar cartão" : "Cadastrar cartão") : "Forma de pagamento"}</DialogTitle>
+            <DialogTitle>
+              {metodo === "cartao" ? (assinatura.cartaoFinal ? "Trocar cartão" : "Cadastrar cartão") : metodo === "pix" ? "Pagar esta mensalidade com PIX" : "Forma de pagamento"}
+            </DialogTitle>
             {metodo === null && <DialogDescription>Como você quer pagar a mensalidade do plano PRO?</DialogDescription>}
           </DialogHeader>
 
@@ -528,7 +544,8 @@ export function AssinaturaPage() {
                 Remover
               </Button>
             </div>
-          ) : (
+          ) : metodo === "pix" ? null : (
+            // Pagar o mês do cartão por PIX não aplica cupom novo: cupom entra ao assinar/regularizar.
             <form
               className="flex items-end gap-2"
               onSubmit={(e) => {
@@ -582,8 +599,24 @@ export function AssinaturaPage() {
               >
                 <QrCode className="size-5 text-primary" />
                 <span className="text-sm font-medium">PIX</span>
-                <span className="text-xs text-muted-foreground">QR/código válido por 1 hora. Renovação manual todo mês.</span>
+                <span className="text-xs text-muted-foreground">
+                  {pixPagaSoEsteMes
+                    ? "Paga só esta mensalidade. O cartão continua nos próximos meses."
+                    : "QR/código válido por 1 hora. Renovação manual todo mês."}
+                </span>
               </button>
+            </div>
+          )}
+
+          {metodo === "pix" && (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-muted-foreground">
+                O PIX paga a mensalidade que não conseguimos cobrar no cartão. Nos próximos meses, a cobrança continua no cartão
+                {assinatura.cartaoFinal ? ` •••• ${assinatura.cartaoFinal}` : ""}. O código vale 1 hora.
+              </p>
+              <Button onClick={() => gerarPixMutation.mutate()} disabled={gerarPixMutation.isPending}>
+                {gerarPixMutation.isPending ? "Gerando..." : "Gerar PIX"}
+              </Button>
             </div>
           )}
 
