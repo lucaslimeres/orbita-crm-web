@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { authApi } from "@/api/auth";
 import { ApiError, AVISO_LOGIN_KEY } from "@/lib/api";
@@ -7,10 +7,13 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { destinoSeguro } from "@/lib/redirect";
 import logo from "@/assets/orbita-lockup-branco.svg";
 
 export function LoginPage() {
   const navigate = useNavigate();
+  // Confere de novo aqui: o router entrega a query original mesmo quando `validateSearch` a descarta.
+  const redirect = destinoSeguro(useSearch({ from: "/login" }).redirect);
   const setSession = useAuthStore((s) => s.setSession);
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -36,7 +39,10 @@ export function LoginPage() {
       const { usuario, accessToken } = await authApi.login(email, senha);
       setSession({ usuario, accessToken });
       // E-mail ainda não confirmado: o sistema fica bloqueado até digitar o código.
-      navigate({ to: usuario.emailVerificadoEm ? "/dashboard" : "/verificar-email" });
+      if (!usuario.emailVerificadoEm) navigate({ to: "/verificar-email" });
+      // Veio de um link (ex.: e-mail de falha no cartão → Assinatura): volta para ele.
+      else if (redirect) navigate({ href: redirect });
+      else navigate({ to: "/dashboard" });
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Não foi possível entrar.");
     } finally {
