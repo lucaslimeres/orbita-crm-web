@@ -50,10 +50,19 @@ async function request<T>(method: HttpMethod, path: string, body?: unknown): Pro
   // Token vencido (12 h) ou inválido: desloga e volta para o login do painel, com o aviso —
   // antes a tela ficava aberta e só mostrava "Não autorizado." (QA, 2026-12-09). As rotas
   // públicas do painel (login, convite, senha) não têm sessão para encerrar.
+  // Admin excluído ou desativado com a sessão aberta: a API responde ADMIN_INATIVO com a mensagem
+  // própria ("Seu acesso ao painel foi removido…"), que vira o aviso no login.
   if (res.status === 401 && token && !ROTAS_PUBLICAS.some((p) => path.startsWith(p))) {
     useAdminAuthStore.getState().logout();
+    let aviso = "Sua sessão do painel expirou. Entre de novo para continuar.";
     try {
-      sessionStorage.setItem(ADMIN_AVISO_LOGIN_KEY, "Sua sessão do painel expirou. Entre de novo para continuar.");
+      const body = (await res.clone().json()) as { code?: string; message?: string };
+      if (body?.code === "ADMIN_INATIVO" && body.message) aviso = body.message;
+    } catch {
+      // corpo vazio ou não-JSON: fica o aviso de sessão expirada
+    }
+    try {
+      sessionStorage.setItem(ADMIN_AVISO_LOGIN_KEY, aviso);
     } catch {
       // sessionStorage indisponível: só desloga
     }
