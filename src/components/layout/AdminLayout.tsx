@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, LogOut, ShieldCheck, TicketPercent, UserCog, Users, Wallet } from "lucide-react";
+import { LayoutDashboard, LogOut, TicketPercent, UserCog, Users, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
+import logo from "@/assets/orbita-lockup-branco.svg";
 import { Button } from "@/components/ui/button";
 import { useAdminAuthStore } from "@/stores/useAdminAuthStore";
 import { queryClient } from "@/lib/queryClient";
@@ -29,19 +30,19 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   }
 
   const marca = (
-    <div className="flex items-center gap-2 px-1">
-      <ShieldCheck className="size-5 text-primary" />
-      <div className="flex flex-col leading-tight">
-        <span className="text-sm font-semibold">Órbita</span>
-        <span className="text-[10px] font-medium tracking-[0.16em] text-primary uppercase">Admin</span>
-      </div>
+    <div className="flex items-center gap-2.5 px-1">
+      <img src={logo} alt="Órbita" className="h-5 w-auto shrink-0 md:h-6" />
+      <span className="rounded border border-primary/40 px-1.5 py-0.5 text-[10px] font-medium tracking-[0.16em] text-primary uppercase">
+        Admin
+      </span>
     </div>
   );
 
   // Mesmo padrão do AppLayout: barra lateral no desktop; no celular, barra no topo e
-  // navegação fixa embaixo (ver components/layout/AppLayout.tsx).
+  // navegação fixa embaixo (ver components/layout/AppLayout.tsx). `text-foreground` no
+  // contêiner: sem ele, o texto herda a cor do `body` (tema do usuário) — escura no tema claro.
   return (
-    <div className="dark flex min-h-dvh bg-background">
+    <div className="dark flex min-h-dvh bg-background text-foreground">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border bg-card px-4 py-5 md:flex">
         <div className="mb-8">{marca}</div>
 
@@ -62,7 +63,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
         <div className="flex flex-col gap-2 border-t border-border pt-4">
           <div className="px-1">
-            <p className="truncate text-sm font-medium">{admin?.nome}</p>
+            <p className="truncate text-sm font-medium text-foreground">{admin?.nome}</p>
             <p className="truncate text-xs text-muted-foreground">{admin?.email}</p>
           </div>
           <Button variant="ghost" size="icon" onClick={handleLogout} title="Sair" className="self-start">
