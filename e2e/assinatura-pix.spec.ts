@@ -79,4 +79,43 @@ test.describe("Assinatura — PIX", () => {
     await page.getByRole("link", { name: "Projetos" }).filter({ visible: true }).first().click();
     await expect(page).toHaveURL(/\/projetos$/);
   });
+
+  test("cartão em falha: paga o mês por PIX e o cartão continua", async ({ page }) => {
+    await logado(page);
+    let gerou = false;
+    const noCartao = { ...assinatura, status: "ativa", formaPagamento: "cartao", cartaoFinal: "1234", cartaoBandeira: "visa", proximaCobranca: "2027-01-16", tentativasFalhaCartao: 1 };
+    await mockApi(page, {
+      "GET /me": { body: me({ assinatura: { plano: "pro", status: "ativa", bloqueada: false } }) },
+      "GET /assinatura": () => ({ body: { ...status(gerou ? [fatura()] : []), assinatura: noCartao, planoEfetivo: "pro" } }),
+      "POST /assinatura/pix": () => {
+        gerou = true;
+        return { body: fatura() };
+      },
+    });
+    await page.goto("/assinatura");
+    await semRolagemLateral(page);
+    await expect(page.getByText("tentativa 1 de 3")).toBeVisible();
+
+    await page.getByRole("button", { name: "Pagar com PIX" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Pagar esta mensalidade com PIX")).toBeVisible();
+    await expect(dialog.getByText(/continua no cartão •••• 1234/)).toBeVisible();
+    // Cupom novo não entra aqui (só ao assinar ou regularizar).
+    await expect(dialog.getByLabel("Cupom de desconto (opcional)")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Gerar PIX" }).click();
+
+    await expect(page.getByText("00020101-codigo-pix")).toBeVisible();
+  });
+
+  test("cartão em dia não oferece pagar com PIX", async ({ page }) => {
+    await logado(page);
+    const emDia = { ...assinatura, status: "ativa", formaPagamento: "cartao", cartaoFinal: "1234", proximaCobranca: "2027-01-16", tentativasFalhaCartao: 0 };
+    await mockApi(page, {
+      "GET /me": { body: me({ assinatura: { plano: "pro", status: "ativa", bloqueada: false } }) },
+      "GET /assinatura": { body: { ...status([]), assinatura: emDia, planoEfetivo: "pro" } },
+    });
+    await page.goto("/assinatura");
+    await expect(page.getByRole("button", { name: "Trocar cartão" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pagar com PIX" })).toHaveCount(0);
+  });
 });
