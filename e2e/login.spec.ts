@@ -47,6 +47,34 @@ test.describe("Login", () => {
   test("sem sessão, a área logada manda para o login", async ({ page }) => {
     await mockApi(page, {});
     await page.goto("/dashboard");
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login\?redirect=%2Fdashboard$/);
+  });
+
+  test("link aberto sem sessão (ex.: e-mail) volta para a página dele depois do login", async ({ page }) => {
+    await mockApi(page, {
+      "POST /auth/login": { body: { usuario: usuario(), accessToken: "token-e2e" } },
+      "GET /me": { body: me() },
+    });
+    await page.goto("/conta");
+    await expect(page).toHaveURL(/\/login\?redirect=%2Fconta$/);
+    await page.getByLabel("E-mail").fill("lucas@teste.dev");
+    await page.getByLabel("Senha").fill("senha-certa");
+    await page.getByRole("button", { name: "Entrar" }).click();
+
+    await expect(page).toHaveURL(/\/conta$/);
+    await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible();
+  });
+
+  test("redirect para outro site é ignorado e o login segue para o Dashboard", async ({ page }) => {
+    await mockApi(page, {
+      "POST /auth/login": { body: { usuario: usuario(), accessToken: "token-e2e" } },
+      "GET /me": { body: me() },
+    });
+    await page.goto("/login?redirect=//exemplo.com");
+    await page.getByLabel("E-mail").fill("lucas@teste.dev");
+    await page.getByLabel("Senha").fill("senha-certa");
+    await page.getByRole("button", { name: "Entrar" }).click();
+
+    await expect(page).toHaveURL(/\/dashboard$/);
   });
 });
